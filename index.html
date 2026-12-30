@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>خيال — توليد الصور بالذكاء الاصطناعي</title>
+<meta name="theme-color" content="#0e0d12">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0e0d12; --panel:#17161d; --panel2:#1f1e27; --line:#2c2a36;
+    --text:#f1eff7; --muted:#9a96a8; --accent:#ffd34d; --accent2:#ff9f43; --danger:#ff6b6b;
+    --r:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:"IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;}
+  button,input,select,textarea{font:inherit;color:inherit}
+  a{color:var(--accent)}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:14px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(14,13,18,.9);backdrop-filter:blur(10px);z-index:5}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px}
+  .brand .dot{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:grid;place-items:center;color:#1b1400;font-size:16px}
+  .iconbtn{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 14px;cursor:pointer}
+  .iconbtn:hover{border-color:var(--accent)}
+  main{display:grid;grid-template-columns:400px 1fr;gap:20px;padding:20px;max-width:1500px;margin:0 auto}
+  @media (max-width:900px){main{grid-template-columns:1fr;padding:12px}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+  .composer{position:sticky;top:76px;align-self:start;display:flex;flex-direction:column;gap:14px}
+  @media (max-width:900px){.composer{position:static}}
+  label.h{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+  textarea{width:100%;min-height:130px;resize:vertical;background:var(--panel2);border:1px solid var(--line);
+    border-radius:12px;padding:12px;line-height:1.7;outline:none}
+  textarea:focus,select:focus,input:focus{border-color:var(--accent)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  select,input[type=password],input[type=text]{width:100%;background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:10px;outline:none}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;font-size:13px}
+  .chip.on{background:var(--accent);color:#1b1400;border-color:var(--accent);font-weight:700}
+  .refs{display:flex;flex-wrap:wrap;gap:8px}
+  .ref{position:relative;width:64px;height:64px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+  .ref img{width:100%;height:100%;object-fit:cover}
+  .ref button{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(0,0,0,.7);cursor:pointer;font-size:12px;line-height:1}
+  .addref{width:64px;height:64px;border-radius:10px;border:1px dashed var(--muted);background:transparent;cursor:pointer;font-size:22px;color:var(--muted)}
+  .drop{outline:2px dashed var(--accent);outline-offset:4px}
+  .go{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#1b1400;border:0;border-radius:14px;
+    padding:14px;font-weight:700;font-size:17px;cursor:pointer;width:100%}
+  .go:disabled{opacity:.5;cursor:not-allowed}
+  .hint{font-size:12px;color:var(--muted);line-height:1.6}
+  .err{background:rgba(255,107,107,.1);border:1px solid var(--danger);color:#ffc9c9;border-radius:12px;padding:10px 12px;font-size:14px;display:none;white-space:pre-wrap}
+  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-content:start}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column}
+  .card .img{background:#000;display:grid;place-items:center;cursor:zoom-in;min-height:200px}
+  .card img{width:100%;display:block}
+  .card .meta{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+  .card .p{font-size:13px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card .acts{display:flex;gap:6px;flex-wrap:wrap}
+  .card .acts button{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:6px;cursor:pointer;font-size:13px;white-space:nowrap}
+  .card .acts button:hover{border-color:var(--accent)}
+  .skeleton{aspect-ratio:1;background:linear-gradient(90deg,var(--panel2),#2a2834,var(--panel2));background-size:200% 100%;animation:sh 1.3s infinite;display:grid;place-items:center;color:var(--muted);font-size:14px}
+  @keyframes sh{to{background-position:-200% 0}}
+  .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:60px 20px;line-height:2}
+  .empty b{color:var(--text);font-size:20px;display:block}
+  dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--r);padding:20px;max-width:520px;width:92vw}
+  dialog::backdrop{background:rgba(0,0,0,.7)}
+  #viewer{max-width:96vw;width:auto;padding:0;background:#000;border:0}
+  #viewer img{max-width:96vw;max-height:92vh;display:block}
+  .note{font-size:12px;color:var(--muted)}
+  .toolbar{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:14px}
+  .linkbtn{background:none;border:0;color:var(--muted);cursor:pointer;text-decoration:underline}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot">✦</span> خيال</div>
+  <button class="iconbtn" id="keyBtn">🔑 مفتاح API</button>
+</header>
+
+<main>
+  <section class="panel composer">
+    <div>
+      <label class="h" for="prompt">اوصف الصورة اللي في خيالك</label>
+      <textarea id="prompt" placeholder="مثال: قطة لابسة نضارة شمس قاعدة على كورنيش النيل وقت الغروب، تصوير سينمائي، إضاءة ذهبية"></textarea>
+      <div class="hint">⌘/Ctrl + Enter للتوليد. لو رفعت صور مرجعية، اكتب التعديل المطلوب عليها (مثلاً: "غيّر الخلفية لشاطئ").</div>
+    </div>
+
+    <div>
+      <label class="h">صور مرجعية / للتعديل (اختياري)</label>
+      <div class="refs" id="refs">
+        <button class="addref" id="addRef" title="أضف صورة">+</button>
+      </div>
+      <input type="file" id="fileIn" accept="image/*" multiple hidden>
+    </div>
+
+    <div>
+      <label class="h">مقاس الصورة</label>
+      <div class="chips" id="ratios"></div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label class="h" for="size">الدقة</label>
+        <select id="size">
+          <option value="1K">1K</option>
+          <option value="2K" selected>2K</option>
+          <option value="4K">4K</option>
+        </select>
+      </div>
+      <div>
+        <label class="h" for="count">عدد الصور</label>
+        <select id="count">
+          <option>1</option><option selected>2</option><option>3</option><option>4</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label class="h" for="model">الموديل</label>
+      <select id="model"></select>
+      <div class="note" id="modelNote"></div>
+    </div>
+
+    <div class="err" id="err"></div>
+    <button class="go" id="go">✦ ولّد الصورة</button>
+  </section>
+
+  <section class="gallery" id="gallery"></section>
+</main>
+
+<dialog id="keyDlg">
+  <h3 style="margin-top:0">مفتاح Gemini API</h3>
+  <p class="hint">
+    الموقع بيستخدم موديلات جوجل (Nano Banana) مباشرة. هات مفتاح مجاني من
+    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>
+    وحطه هنا. المفتاح بيتحفظ على جهازك بس ومبيتبعتش لأي مكان غير جوجل.
+  </p>
+  <input type="password" id="keyIn" placeholder="AIza..." autocomplete="off" dir="ltr">
+  <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-start">
+    <button class="go" style="width:auto;padding:10px 22px;font-size:15px" id="keySave">حفظ</button>
+    <button class="iconbtn" id="keyClear">مسح المفتاح</button>
+    <button class="iconbtn" id="keyCancel">إلغاء</button>
+  </div>
+</dialog>
+
+<dialog id="viewer"><img id="viewImg" alt=""></dialog>
+
+<script>
+const API = 'https://generativelanguage.googleapis.com/v1beta';
+// Known image models, newest first. The live list from the API is merged in when a key is set.
+const KNOWN_MODELS = [
+  ['gemini-nano-banana-3', 'Nano Banana 3 (الأحدث)'],
+  ['gemini-3-pro-image', 'Nano Banana Pro'],
+  ['gemini-nano-banana-2.1', 'Nano Banana 2.1'],
+  ['gemini-2.5-flash-image', 'Nano Banana (الأصلي)'],
+];
+const RATIOS = ['1:1','16:9','9:16','4:3','3:4','3:2','2:3','21:9'];
+
+const $ = s => document.querySelector(s);
+const state = {
+  key: localStorage.getItem('gemini_key') || '',
+  ratio: localStorage.getItem('ratio') || '1:1',
+  refs: [], // {mime, data(base64), url}
+  busy: false,
+};
+
+/* ---------- IndexedDB history ---------- */
+const db = new Promise((res, rej) => {
+  const r = indexedDB.open('khayal', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('images', {keyPath: 'id'});
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+});
+async function store(mode, fn){
+  const d = await db;
+  return new Promise((res, rej) => {
+    const tx = d.transaction('images', mode);
+    const req = fn(tx.objectStore('images'));
+    tx.oncomplete = () => res(req && req.result);
+    tx.onerror = () => rej(tx.error);
+  });
+}
+const saveImg = rec => store('readwrite', s => s.put(rec));
+const delImg = id => store('readwrite', s => s.delete(id));
+const allImgs = () => store('readonly', s => s.getAll());
+
+/* ---------- UI setup ---------- */
+function renderRatios(){
+  $('#ratios').innerHTML = '';
+  for (const r of RATIOS){
+    const b = document.createElement('button');
+    b.className = 'chip' + (r === state.ratio ? ' on' : '');
+    b.textContent = r;
+    b.onclick = () => { state.ratio = r; localStorage.setItem('ratio', r); renderRatios(); };
+    $('#ratios').appendChild(b);
+  }
+}
+
+function fillModels(list){
+  const sel = $('#model');
+  const saved = localStorage.getItem('model');
+  sel.innerHTML = '';
+  for (const [id, name] of list){
+    const o = document.createElement('option');
+    o.value = id; o.textContent = name; o.title = id;
+    sel.appendChild(o);
+  }
+  if (saved && list.some(m => m[0] === saved)) sel.value = saved;
+}
+$('#model').onchange = e => localStorage.setItem('model', e.target.value);
+
+async function loadLiveModels(){
+  if (!state.key) { $('#modelNote').textContent = 'حط مفتاح API عشان نجيب قايمة الموديلات المتاحة ليك.'; return; }
+  try {
+    const r = await fetch(`${API}/models?pageSize=1000`, {headers: {'x-goog-api-key': state.key}});
+    if (!r.ok) throw new Error(await r.text());
+    const j = await r.json();
+    const live = (j.models || [])
+      .filter(m => /image|banana/i.test(m.name) && !/imagen/i.test(m.name)
+        && (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map(m => [m.name.replace('models/', ''), m.displayName || m.name]);
+    if (!live.length) return;
+    // keep the known order first, then anything new from the API
+    const known = KNOWN_MODELS.filter(k => live.some(l => l[0] === k[0]));
+    const extra = live.filter(l => !KNOWN_MODELS.some(k => k[0] === l[0]));
+    fillModels([...known, ...extra]);
+    $('#modelNote').textContent = `${known.length + extra.length} موديل صور متاح على حسابك.`;
+  } catch (e) {
+    $('#modelNote').textContent = 'معرفناش نجيب قايمة الموديلات؛ هنستخدم القايمة الافتراضية.';
+  }
+}
+
+/* ---------- reference images ---------- */
+function renderRefs(){
+  const box = $('#refs');
+  box.querySelectorAll('.ref').forEach(n => n.remove());
+  state.refs.forEach((r, i) => {
+    const d = document.createElement('div');
+    d.className = 'ref';
+    d.innerHTML = `<img src="${r.url}" alt=""><button title="شيل">✕</button>`;
+    d.querySelector('button').onclick = () => { state.refs.splice(i, 1); renderRefs(); };
+    box.insertBefore(d, $('#addRef'));
+  });
+}
+function fileToRef(file){
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const url = fr.result;
+      res({mime: file.type || 'image/png', data: url.split(',')[1], url});
+    };
+    fr.onerror = rej;
+    fr.readAsDataURL(file);
+  });
+}
+async function addFiles(files){
+  for (const f of files){
+    if (!f.type.startsWith('image/')) continue;
+    if (state.refs.length >= 14) break;
+    state.refs.push(await fileToRef(f));
+  }
+  renderRefs();
+}
+$('#addRef').onclick = () => $('#fileIn').click();
+$('#fileIn').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+const comp = $('.composer');
+comp.addEventListener('dragover', e => { e.preventDefault(); comp.classList.add('drop'); });
+comp.addEventListener('dragleave', () => comp.classList.remove('drop'));
+comp.addEventListener('drop', e => { e.preventDefault(); comp.classList.remove('drop'); addFiles(e.dataTransfer.files); });
+document.addEventListener('paste', e => {
+  const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
+  if (files.length) addFiles(files);
+});
+
+/* ---------- key dialog ---------- */
+$('#keyBtn').onclick = () => { $('#keyIn').value = state.key; $('#keyDlg').showModal(); };
+$('#keyCancel').onclick = () => $('#keyDlg').close();
+$('#keySave').onclick = () => {
+  state.key = $('#keyIn').value.trim();
+  localStorage.setItem('gemini_key', state.key);
+  $('#keyDlg').close(); updateKeyBtn(); loadLiveModels();
+};
+$('#keyClear').onclick = () => {
+  state.key = ''; localStorage.removeItem('gemini_key'); $('#keyIn').value = '';
+  updateKeyBtn(); $('#keyDlg').close();
+};
+function updateKeyBtn(){ $('#keyBtn').textContent = state.key ? '🔑 المفتاح متسجل' : '🔑 حط مفتاح API'; }
+
+/* ---------- generation ---------- */
+function showErr(msg){ const e = $('#err'); e.textContent = msg; e.style.display = msg ? 'block' : 'none'; }
+
+function friendlyError(status, body){
+  let msg = body;
+  try { msg = JSON.parse(body).error.message; } catch {}
+  if (status === 400 && /API key/i.test(msg)) return 'المفتاح غلط. اتأكد منه من Google AI Studio.';
+  if (status === 403) return 'المفتاح ده مش مسموح له يستخدم الموديل ده.\n' + msg;
+  if (status === 404) return 'الموديل ده مش متاح على حسابك. جرب موديل تاني من القايمة.\n' + msg;
+  if (status === 429) return 'وصلت للحد المسموح (Quota). استنى شوية أو فعّل الدفع في حساب جوجل.\n' + msg;
+  return `خطأ ${status}: ${msg}`;
+}
+
+async function generateOne(model, prompt, refs, ratio, size){
+  const parts = [{text: prompt}];
+  for (const r of refs) parts.push({inline_data: {mime_type: r.mime, data: r.data}});
+  const imageConfig = {aspectRatio: ratio};
+  // the original Nano Banana has no size option
+  if (model !== 'gemini-2.5-flash-image') imageConfig.imageSize = size;
+  const body = {
+    contents: [{role: 'user', parts}],
+    generationConfig: {responseModalities: ['TEXT', 'IMAGE'], imageConfig},
+  };
+  const r = await fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'x-goog-api-key': state.key},
+    body: JSON.stringify(body),
+  });
+  const text = await r.text();
+  if (!r.ok) throw new Error(friendlyError(r.status, text));
+  const j = JSON.parse(text);
+  const cand = j.candidates?.[0];
+  const outParts = cand?.content?.parts || [];
+  const img = outParts.find(p => (p.inlineData || p.inline_data) && !p.thought);
+  if (!img){
+    const reason = cand?.finishReason || j.promptFeedback?.blockReason || '';
+    const said = outParts.filter(p => p.text && !p.thought).map(p => p.text).join('\n');
+    throw new Error('الموديل مرجعش صورة' + (reason ? ` (${reason})` : '') + (said ? `:\n${said}` : '. جرب تغير الوصف.'));
+  }
+  const d = img.inlineData || img.inline_data;
+  return {mime: d.mimeType || d.mime_type || 'image/png', data: d.data};
+}
+
+async function generate(){
+  if (state.busy) return;
+  const prompt = $('#prompt').value.trim();
+  if (!state.key){ $('#keyBtn').click(); return; }
+  if (!prompt){ showErr('اكتب وصف للصورة الأول.'); $('#prompt').focus(); return; }
+  showErr('');
+  state.busy = true; $('#go').disabled = true; $('#go').textContent = '... بنولّد';
+  const model = $('#model').value, ratio = state.ratio, size = $('#size').value;
+  const n = +$('#count').value;
+  const refs = state.refs.slice();
+  const gal = $('#gallery');
+  gal.querySelector('.empty')?.remove();
+  const holders = [];
+  for (let i = 0; i < n; i++){
+    const h = document.createElement('div');
+    h.className = 'card';
+    h.innerHTML = `<div class="skeleton" style="aspect-ratio:${ratio.replace(':','/')}">بنرسم... ✦</div>`;
+    gal.insertBefore(h, gal.querySelector('.card'));
+    holders.push(h);
+  }
+  const errors = [];
+  await Promise.all(holders.map(async h => {
+    try {
+      const out = await generateOne(model, prompt, refs, ratio, size);
+      const rec = {id: Date.now() + '-' + Math.random().toString(36).slice(2), prompt, model, ratio, size,
+        mime: out.mime, data: out.data, at: Date.now()};
+      await saveImg(rec).catch(() => {});
+      h.replaceWith(card(rec));
+    } catch (e) {
+      errors.push(e.message); h.remove();
+    }
+  }));
+  if (errors.length) showErr([...new Set(errors)].join('\n\n'));
+  if (!gal.querySelector('.card')) renderEmpty();
+  updateToolbar();
+  state.busy = false; $('#go').disabled = false; $('#go').textContent = '✦ ولّد الصورة';
+}
+$('#go').onclick = generate;
+$('#prompt').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) generate(); });
+
+/* ---------- gallery ---------- */
+function dataUrl(rec){ return `data:${rec.mime};base64,${rec.data}`; }
+function card(rec){
+  const c = document.createElement('div');
+  c.className = 'card';
+  c.dataset.id = rec.id;
+  c.innerHTML = `
+    <div class="img"><img loading="lazy" alt=""></div>
+    <div class="meta">
+      <div class="p"></div>
+      <div class="acts">
+        <button data-a="dl">⬇ تحميل</button>
+        <button data-a="edit">✎ عدّل عليها</button>
+        <button data-a="reuse">↺ نفس الوصف</button>
+        <button data-a="del" title="مسح">🗑</button>
+      </div>
+    </div>`;
+  const url = dataUrl(rec);
+  c.querySelector('img').src = url;
+  c.querySelector('.p').textContent = rec.prompt;
+  c.querySelector('.p').title = `${rec.prompt}\n${rec.model} · ${rec.ratio} · ${rec.size}`;
+  c.querySelector('.img').onclick = () => { $('#viewImg').src = url; $('#viewer').showModal(); };
+  c.querySelector('.acts').onclick = async e => {
+    const a = e.target.dataset.a;
+    if (a === 'dl'){
+      const ext = (rec.mime.split('/')[1] || 'png').replace('jpeg', 'jpg');
+      const link = document.createElement('a');
+      link.href = url; link.download = `khayal-${rec.id}.${ext}`; link.click();
+    } else if (a === 'edit'){
+      state.refs = [{mime: rec.mime, data: rec.data, url}]; renderRefs();
+      $('#prompt').value = ''; $('#prompt').placeholder = 'اكتب التعديل اللي عايزه على الصورة...';
+      $('#prompt').focus(); window.scrollTo({top: 0, behavior: 'smooth'});
+    } else if (a === 'reuse'){
+      $('#prompt').value = rec.prompt; $('#prompt').focus(); window.scrollTo({top: 0, behavior: 'smooth'});
+    } else if (a === 'del'){
+      if (!confirm('تمسح الصورة دي؟')) return;
+      await delImg(rec.id); c.remove();
+      if (!$('#gallery .card')) renderEmpty();
+      updateToolbar();
+    }
+  };
+  return c;
+}
+function renderEmpty(){
+  $('#gallery').insertAdjacentHTML('beforeend',
+    `<div class="empty"><b>لسه مفيش صور</b>اكتب وصف واضغط "ولّد الصورة".<br>
+     تقدر كمان ترفع صورة وتطلب تعديل عليها، أو تدمج كذا صورة مع بعض.</div>`);
+}
+function updateToolbar(){
+  const n = document.querySelectorAll('#gallery .card').length;
+  let t = $('#gallery .toolbar');
+  if (!n){ t?.remove(); return; }
+  if (!t){
+    t = document.createElement('div'); t.className = 'toolbar';
+    $('#gallery').prepend(t);
+  }
+  t.innerHTML = `<span>${n} صورة محفوظة على جهازك</span><button class="linkbtn">مسح الكل</button>`;
+  t.querySelector('button').onclick = async () => {
+    if (!confirm('تمسح كل الصور؟')) return;
+    await store('readwrite', s => s.clear());
+    document.querySelectorAll('#gallery .card').forEach(c => c.remove());
+    t.remove(); renderEmpty();
+  };
+}
+$('#viewer').onclick = () => $('#viewer').close();
+
+/* ---------- boot ---------- */
+(async function(){
+  renderRatios();
+  fillModels(KNOWN_MODELS);
+  updateKeyBtn();
+  loadLiveModels();
+  const imgs = (await allImgs().catch(() => [])).sort((a, b) => b.at - a.at);
+  if (!imgs.length) renderEmpty();
+  else imgs.forEach(r => $('#gallery').appendChild(card(r)));
+  updateToolbar();
+  if (!state.key) setTimeout(() => $('#keyBtn').click(), 400);
+})();
+</script>
+</body>
+</html>
