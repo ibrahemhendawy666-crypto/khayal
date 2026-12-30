@@ -51,7 +51,7 @@
     padding:14px;font-weight:700;font-size:17px;cursor:pointer;width:100%}
   .go:disabled{opacity:.5;cursor:not-allowed}
   .hint{font-size:12px;color:var(--muted);line-height:1.6}
-  .err{background:rgba(255,107,107,.1);border:1px solid var(--danger);color:#ffc9c9;border-radius:12px;padding:10px 12px;font-size:14px;display:none;white-space:pre-wrap}
+  .err{background:rgba(255,107,107,.1);border:1px solid var(--danger);color:#ffc9c9;border-radius:12px;padding:10px 12px;font-size:14px;display:none;white-space:pre-wrap;overflow-wrap:anywhere}
   .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-content:start}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column}
   .card .img{background:#000;display:grid;place-items:center;cursor:zoom-in;min-height:200px}
@@ -298,7 +298,15 @@ function friendlyError(status, body){
   if (status === 400 && /API key/i.test(msg)) return 'المفتاح غلط. اتأكد منه من Google AI Studio.';
   if (status === 403) return 'المفتاح ده مش مسموح له يستخدم الموديل ده.\n' + msg;
   if (status === 404) return 'الموديل ده مش متاح على حسابك. جرب موديل تاني من القايمة.\n' + msg;
-  if (status === 429) return 'وصلت للحد المسموح (Quota). استنى شوية أو فعّل الدفع في حساب جوجل.\n' + msg;
+  if (status === 429){
+    const model = (msg.match(/model: ([\w.\-]+)/) || [])[1] || 'ده';
+    if (/free_tier/.test(msg) && /limit: 0\b/.test(msg))
+      return `الموديل ${model} مش مجاني على حسابك (الحد المجاني = 0)، فالاستنى مش هيفيد.\nيا إما تختار موديل تاني من قايمة "الموديل"، يا إما تفعّل الدفع (Billing) في Google AI Studio.`;
+    const wait = (msg.match(/retry in ([\d.]+h)?([\d.]+m)?([\d.]+s)?/) || []);
+    const h = parseFloat(wait[1]) || 0, m = parseFloat(wait[2]) || 0, sec = parseFloat(wait[3]) || 0;
+    const when = wait[0] ? (h ? `حوالي ${h} ساعة و${Math.round(m)} دقيقة` : m ? `حوالي ${Math.ceil(m + sec / 60)} دقيقة` : `${Math.ceil(sec)} ثانية`) : 'شوية';
+    return `وصلت للحد المسموح على الموديل ${model}. جرّب تاني بعد ${when}، أو اختار موديل تاني، أو فعّل الدفع في حساب جوجل.`;
+  }
   return `خطأ ${status}: ${msg}`;
 }
 
