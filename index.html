@@ -100,6 +100,13 @@
         <button class="addref" id="addRef" title="أضف صورة">+</button>
       </div>
       <input type="file" id="fileIn" accept="image/*" multiple hidden>
+      <div id="linkBox" style="display:none;margin-top:8px">
+        <div style="display:flex;gap:6px">
+          <input type="text" id="linkIn" placeholder="https://... رابط الصورة" dir="ltr">
+          <button class="iconbtn" id="linkAdd" style="white-space:nowrap">أضف</button>
+        </div>
+        <div class="hint" style="margin-top:6px">في الخدمة المجانية الصورة لازم تكون على النت: افتح الصورة في المتصفح، كليك يمين ← «نسخ عنوان الصورة» (Copy image address) والصقه هنا. وبعدين اكتب في الوصف: «ارسم زيها بس…» أو «غيّر…».</div>
+      </div>
     </div>
 
     <div>
@@ -226,9 +233,11 @@ function renderProviders(){
 function applyProvider(){
   renderProviders();
   const free = state.provider === 'free';
-  $('#refsBox').style.display = free ? 'none' : '';
+  $('#addRef').style.display = free ? 'none' : '';
+  $('#linkBox').style.display = free ? '' : 'none';
+  if (state.refs.some(r => !!r.link !== free)){ state.refs = state.refs.filter(r => !!r.link === free); renderRefs(); }
   $('#provNote').textContent = free
-    ? 'ببلاش. الجودة كويسة بس أقل من Nano Banana، ومفيهاش تعديل على صور مرفوعة.'
+    ? 'ببلاش. الجودة كويسة بس أقل من Nano Banana. تقدر تديله رابط صورة يرسم زيها أو يعدّل فيها.'
       + (state.polKey ? '' : ' من غير مفتاح Pollinations ممكن تستنى شوية بين كل صورة والتانية.')
     : 'نفس جودة Nano Banana. محتاج مفتاح Gemini وتفعيل الدفع في حساب جوجل.';
   if (free){ fillModels(FREE_MODELS); loadFreeModels(); }
@@ -293,7 +302,8 @@ function renderRefs(){
   state.refs.forEach((r, i) => {
     const d = document.createElement('div');
     d.className = 'ref';
-    d.innerHTML = `<img src="${r.url}" alt=""><button title="شيل">✕</button>`;
+    d.innerHTML = `<img alt=""><button title="شيل">✕</button>`;
+    d.querySelector('img').src = r.url;
     d.querySelector('button').onclick = () => { state.refs.splice(i, 1); renderRefs(); };
     box.insertBefore(d, $('#addRef'));
   });
@@ -318,6 +328,17 @@ async function addFiles(files){
   renderRefs();
 }
 $('#addRef').onclick = () => $('#fileIn').click();
+function addLink(){
+  const v = $('#linkIn').value.trim();
+  let u;
+  try { u = new URL(v); } catch {}
+  if (!u || !/^https?:$/.test(u.protocol)){ showErr('الصق رابط صورة يبدأ بـ https://'); return; }
+  if (state.refs.length >= 4){ showErr('أقصى عدد 4 صور.'); return; }
+  showErr('');
+  state.refs.push({link: u.href, url: u.href}); $('#linkIn').value = ''; renderRefs();
+}
+$('#linkAdd').onclick = addLink;
+$('#linkIn').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addLink(); } });
 $('#fileIn').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
 const comp = $('.composer');
 comp.addEventListener('dragover', e => { e.preventDefault(); comp.classList.add('drop'); });
@@ -381,9 +402,13 @@ function dims(ratio, size){
   const r64 = x => Math.max(64, Math.round(x / 64) * 64);
   return a >= b ? [r64(long), r64(long * b / a)] : [r64(long * a / b), r64(long)];
 }
-async function generateFree(model, prompt, ratio, size){
+async function generateFree(model, prompt, ratio, size, refs){
   const [width, height] = dims(ratio, size);
+  const links = refs.filter(r => r.link).map(r => r.link);
+  // plain text-to-image models ignore the reference, so use the editing model for it
+  if (links.length && (model === 'flux' || model === 'turbo')) model = 'kontext';
   const q = new URLSearchParams({model, width, height, seed: Math.floor(Math.random() * 1e9), nologo: 'true'});
+  if (links.length) q.set('image', links.join('|'));
   let url;
   if (state.polKey){ q.set('key', state.polKey); url = `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}?${q}`; }
   else url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?${q}`;
@@ -394,8 +419,11 @@ async function generateFree(model, prompt, ratio, size){
     if (r.status === 401 || r.status === 403) throw new Error(state.polKey
       ? 'مفتاح Pollinations غلط. اتأكد منه من enter.pollinations.ai.'
       : 'الخدمة المجانية بقت محتاجة مفتاح. هات مفتاح مجاني من enter.pollinations.ai وحطه من زرار 🔑.');
-    if (r.status === 402) throw new Error('الموديل ده مدفوع أو الرصيد المجاني خلص. اختار Flux من قايمة "الموديل".');
+    if (r.status === 402) throw new Error(q.has('image')
+      ? 'الرسم من صورة (موديل kontext) طلع مدفوع أو الرصيد المجاني خلص. جرّب تحط مفتاح Pollinations مجاني من زرار 🔑، أو استخدم خدمة Google.'
+      : 'الموديل ده مدفوع أو الرصيد المجاني خلص. اختار Flux من قايمة "الموديل".');
     if (r.status === 429) throw new Error('طلبات كتير ورا بعض. استنى دقيقة وجرّب تاني' + (state.polKey ? '.' : '، أو حط مفتاح Pollinations مجاني من زرار 🔑.'));
+    if (q.has('image') && r.status >= 400 && r.status < 500) throw new Error('الخدمة معرفتش تفتح الصورة من الرابط ده. اتأكد إنه رابط الصورة نفسها (بيفتح صورة بس لوحدها) مش رابط صفحة.');
     throw new Error(`الخدمة المجانية رجّعت خطأ ${r.status}. جرّب تاني بعد شوية.`);
   }
   const blob = await r.blob();
@@ -404,7 +432,7 @@ async function generateFree(model, prompt, ratio, size){
 }
 
 async function generateOne(model, prompt, refs, ratio, size){
-  if (state.provider === 'free') return generateFree(model, prompt, ratio, size);
+  if (state.provider === 'free') return generateFree(model, prompt, ratio, size, refs);
   const parts = [{text: prompt}];
   for (const r of refs) parts.push({inline_data: {mime_type: r.mime, data: r.data}});
   const imageConfig = {aspectRatio: ratio};
